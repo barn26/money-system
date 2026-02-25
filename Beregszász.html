@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title id="pageTitle">Beregszász: Történelem és Kultúra</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-pink: #ff00c1;
+            --neon-green: #00ff41;
+            --neon-red: #ff3131;
+            --bg-dark: #0a0a0a;
+            --card-bg: #141414;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background: #f4f1ea; color: white;
+            margin: 0; padding: 15px;
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        :fullscreen body { background: inherit; }
+        :-webkit-full-screen body { background: inherit; }
+
+        .container {
+            display: none;
+            width: 100%; max-width: 450px;
+            background: var(--card-bg); border: 2px solid var(--neon-blue);
+            border-radius: 20px; padding: 25px; box-sizing: border-box;
+        }
+
+        #bookMode {
+            display: block; width: 100%; max-width: 650px;
+            background: #fdf6e3; color: #2c2c2c;
+            padding: 50px 35px; border-radius: 5px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            font-family: 'Georgia', serif; line-height: 1.8;
+            text-align: justify;
+            box-sizing: border-box;
+        }
+        #bookMode h1 { color: #5d4037; text-align: center; border-bottom: 2px solid #5d4037; margin-bottom: 30px; padding-bottom: 10px; }
+        #bookMode h2 { color: #8d6e63; border-bottom: 1px solid #ddd; margin-top: 30px; }
+        .lang-switcher { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
+        .lang-btn { background: #5d4037; color: white; border: none; padding: 5px 15px; cursor: pointer; border-radius: 3px; font-family: sans-serif; }
+
+        #debtorsBlock {
+            display: none; background: rgba(255, 49, 49, 0.1);
+            border: 2px solid var(--neon-red); border-radius: 12px;
+            padding: 15px; margin-bottom: 20px; animation: pulse-red 2s infinite;
+        }
+
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: 0 0 5px var(--neon-red); }
+            50% { box-shadow: 0 0 20px var(--neon-red); }
+        }
+
+        .debtor-tag {
+            display: inline-block; padding: 5px 12px; margin: 4px;
+            background: var(--neon-red); color: white; border-radius: 20px; font-weight: bold;
+        }
+
+        select, input, textarea {
+            width: 100%; padding: 12px; margin-bottom: 15px;
+            background: #1f1f1f; border: 1px solid var(--neon-blue);
+            border-radius: 10px; color: white; box-sizing: border-box;
+        }
+
+        .btn {
+            border: none; padding: 15px; border-radius: 10px;
+            cursor: pointer; font-weight: bold; text-transform: uppercase;
+            width: 100%; margin-bottom: 10px;
+            transition: 0.3s;
+        }
+
+        .btn-main { background: transparent; border: 2px solid var(--neon-green); color: var(--neon-green); }
+        .btn-main:hover { background: var(--neon-green); color: black; box-shadow: 0 0 15px var(--neon-green); }
+
+        .modal {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 95%; max-width: 420px; background: var(--card-bg);
+            border: 2px solid var(--neon-pink); padding: 20px; z-index: 1000; border-radius: 15px;
+            max-height: 85vh; overflow-y: auto;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+
+        .neon-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 9999;
+            perspective: 1000px; align-items: center; justify-content: center;
+        }
+        .neon-card {
+            background: #111; border: 3px solid var(--neon-blue);
+            padding: 30px; border-radius: 20px; width: 320px;
+            box-shadow: 0 0 20px var(--neon-blue), inset 0 0 10px var(--neon-blue);
+            transform: rotateX(10deg); animation: modalIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-align: center;
+        }
+        @keyframes modalIn {
+            from { transform: scale(0.5) rotateX(-45deg); opacity: 0; }
+            to { transform: scale(1) rotateX(10deg); opacity: 1; }
+        }
+        .neon-card h3 { color: var(--neon-blue); text-shadow: 0 0 10px var(--neon-blue); margin-top: 0; }
+        .neon-input { 
+            border: 2px solid var(--neon-pink) !important; 
+            box-shadow: 0 0 10px var(--neon-pink);
+            text-align: center; font-size: 1.2em;
+        }
+
+        .history-item { border-bottom: 1px solid #222; padding: 12px 0; }
+        .history-main { display: flex; justify-content: space-between; align-items: flex-start; }
+        .info-col { display: flex; flex-direction: column; flex-grow: 1; }
+        .time-label { font-size: 0.7em; color: #888; font-family: monospace; }
+        .entry-comment { font-size: 0.85em; color: #aaa; font-style: italic; margin-top: 5px; border-left: 2px solid var(--neon-pink); padding-left: 8px; cursor: pointer; }
+
+        .backup-section { margin-top: 20px; padding: 10px; border: 1px dashed #444; border-radius: 10px; }
+        .backup-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+        .btn-small { padding: 8px; font-size: 0.7em; }
+
+        footer { margin-top: 30px; color: #888; font-size: 0.8em; text-align: center; width: 100%; }
+    </style>
+</head>
+<body onclick="ensureFullscreen()">
+
+<div id="bookMode">
+    <div class="lang-switcher">
+        <button class="lang-btn" onclick="switchBookLang('hu')">HU</button>
+        <button class="lang-btn" onclick="switchBookLang('uk')">UA</button>
+    </div>
+    <h1 id="bookTitle">Beregszász: Történelem és Kultúra</h1>
+    <div class="book-content" id="bookBody"></div>
+    
+    <div style="margin-top: 40px; border-top: 1px solid #ccc; padding-top: 20px;">
+        <h4 id="commentHeader">Olvasói vélemények:</h4>
+        <p><small id="commentSmall">Hagyja meg észrevételét:</small></p>
+        <textarea id="bookSecretInput" placeholder="..." style="background: white; color: black; border: 1px solid #999;" oninput="checkSecretKey(this.value)"></textarea>
+    </div>
+</div>
+
+<div class="container" id="mainApp">
+    <h2 id="appHeader" style="text-align: center; color: var(--neon-blue); text-shadow: 0 0 10px var(--neon-blue);">⚡MONEY SYSTEM⚡</h2>
+    
+    <div id="debtorsBlock">
+        <h4 id="debtorWarnLabel" style="margin: 0 0 10px 0; color: white; text-align: center;">🚨 SÜRGŐS TARTOZÁS:</h4>
+        <div id="debtorsList" style="text-align: center;"></div>
+    </div>
+
+    <label id="labelName" style="font-size: 0.8em; color: #888;">NÉV</label>
+    <select id="userSelect"></select>
+
+    <label id="labelAmount" style="font-size: 0.8em; color: #888;">ÖSSZEG (UAH)</label>
+    <input type="number" id="amountInput" placeholder="0.00">
+
+    <label id="labelComment" style="font-size: 0.8em; color: #888;">MEGJEGYZÉS (OPCIONÁLIS)</label>
+    <input type="text" id="commentInput" placeholder="Mire fizetett?">
+
+    <button class="btn btn-main" id="btnFix" onclick="addEntry()">📝 RÖGZÍTÉS</button>
+    
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <button class="btn btn-main" id="btnCard" style="border-color: var(--neon-blue); color: var(--neon-blue);" onclick="toggleQR(true)">📱 KÁRTYA</button>
+        <button class="btn btn-main" id="btnOptions" style="border-color: var(--neon-pink); color: var(--neon-pink);" onclick="showModal('settingsModal')">⚙️ OPCIÓK</button>
+    </div>
+    
+    <button class="btn btn-main" id="btnStatus" style="border-color: #444; color: #888;" onclick="showModal('historyModal')">📜 FIZETÉSI ÁLLAPOT</button>
+    <button class="btn btn-main" id="btnMask" style="border-color: #5d4037; color: #5d4037; border-style: dashed; font-size: 0.8em;" onclick="activateMask()">📖 VISSZA A KÖNYVHÖZ</button>
+</div>
+
+<div id="textBackupModal" class="modal">
+    <h3 id="backupTitle">📋 SZÖVEGES MENTÉS</h3>
+    <p id="backupSub" style="font-size: 0.7em; color: #888;">Másolja ki ezt a kódot a mentéshez, vagy illesszen be egyet a visszaállításhoz:</p>
+    <textarea id="textBackupArea" style="height: 150px; font-size: 0.7em; font-family: monospace;"></textarea>
+    <div class="backup-btns">
+        <button class="btn btn-main btn-small" id="btnImport" onclick="importFromText()">IMPORT</button>
+        <button class="btn btn-main btn-small" id="btnCopy" style="border-color:var(--neon-blue); color:var(--neon-blue);" onclick="copyBackupText()">MÁSOLÁS</button>
+    </div>
+    <button class="btn btn-main" id="btnCloseBackup" style="border-color: #444; color: #888; margin-top:10px;" onclick="closeTextBackup()">BEZÁRÁS</button>
+</div>
+
+<div id="passwordModal" class="neon-overlay">
+    <div class="neon-card">
+        <h3>CONFIRM ACCESS</h3>
+        <input type="password" id="confirmPassInput" class="neon-input" placeholder="****">
+        <button class="btn btn-main" id="btnConfirm" onclick="verifySecondPass()">MEGERŐSÍTÉS</button>
+        <button class="btn btn-main" id="btnCancel" style="border-color: var(--neon-red); color: var(--neon-red); margin-top: 5px;" onclick="closePassModal()">MÉGSE</button>
+    </div>
+</div>
+
+<div class="modal" id="historyModal">
+    <h3 id="histTitle">📜 FIZETÉSI ÁLLAPOT</h3>
+    <div style="display: flex; justify-content: space-between; padding: 10px; background: #000; border-radius: 8px; margin-bottom: 10px;">
+        <div><small id="labelReceived">MEGKAPTUK:</small><br><b id="sumPaid" style="color:var(--neon-green)">0</b></div>
+        <div><small id="labelExpected">VÁRHATÓ:</small><br><b id="sumPlanned" style="color:var(--neon-pink)">0</b></div>
+    </div>
+    <div id="historyList"></div>
+    <button class="btn btn-main" id="btnCloseHist" style="border-color:#444; color:#888; margin-top:15px;" onclick="closeModals()">BEZÁRÁS</button>
+</div>
+
+<div class="modal" id="settingsModal">
+    <h3 id="settingsTitle">⚙️ BEÁLLÍTÁSOK</h3>
+    <label id="labelCardPass">KÁRTYA ÉS JELSZÓ:</label>
+    <input type="text" id="setCard">
+    <input type="text" id="setPass">
+    <div id="userManageList"></div>
+    <div style="display:flex; gap:5px; margin-top:10px;">
+        <input type="text" id="newUserName" placeholder="Név" style="margin:0">
+        <button class="btn btn-main" style="width:50px; padding:0" onclick="addUser()">+</button>
+    </div>
+    <div class="backup-section">
+        <p style="text-align:center; font-size:0.7em; margin-bottom:10px;">DATA TRANSFER</p>
+        <div class="backup-btns">
+            <button class="btn btn-main btn-small" id="btnExportFile" onclick="exportEncryptedJSON()">FÁJL EXPORT</button>
+            <button class="btn btn-main btn-small" id="btnImportFile" onclick="document.getElementById('fileInput').click()">FÁJL IMPORT</button>
+            <button class="btn btn-main btn-small" id="btnTextBackup" style="grid-column: span 2; border-color: var(--neon-blue);" onclick="openTextBackup()">SZÖVEGES MENTÉS (BACKUP)</button>
+        </div>
+        <input type="file" id="fileInput" style="display:none" onchange="importEncryptedJSON(event)">
+    </div>
+    <button class="btn btn-main" id="btnSaveSettings" style="border-color:var(--neon-pink); color:var(--neon-pink); margin-top:20px;" onclick="closeModals()">MENTÉS</button>
+</div>
+
+<div id="qrFullModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:#000; z-index:5000; flex-direction:column; align-items:center; justify-content:center;" onclick="toggleQR(false)">
+    <div id="qrcode" style="background: white; padding: 15px; border-radius: 10px;"></div>
+    <div id="cardNum" style="color: var(--neon-blue); font-size: 1.3em; margin-top: 25px;"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+    const _d = (s) => decodeURIComponent(escape(atob(s)));
+
+    let state = {
+        users: [_d('0JLQvtCy0LA='), _d('0J7RgdGC0LDRvw=='), _d('0KHQsNC90Y8=')],
+        entries: [],
+        card: _d('NTE2NyA4MDMyIDk3MjIgNTM1Ng=='),
+        deadline: 25,
+        warnDays: 5,
+        pass: _d('MTIzNA=='),
+        isMasked: true,
+        bookLang: 'hu', // Default to Hungarian
+        lastActiveMonth: new Date().getMonth()
+    };
+
+    const bookData = {
+        uk: {
+            title: "Берегове: Історія та Культура",
+            content: `
+                <p>Берегове — це місто, яке часто називають «Українською Угорщиною». Розташоване біля підніжжя мальовничих гір, воно дихає історією, де кожна вулиця приховує таємниці минулих століть. Засноване ще у 1063 році принцом Лампертом, місто пережило безліч епох, від середньовічних навал до величі Австро-Угорської імперії.</p>
+                <h2>Архітектурна спадщина</h2>
+                <p>Прогулюючись центром, неможливо оминути <b>Графський двір (резиденція князя Бетлена)</b>. Ця будівля, зведена у 1629 році, е найстарішою світською спорудою міста. Поруч височіє величний Костел Воздвиження Святого Хреста, чиї стіни пам'ятають ще часи заснування міста. Кожен камінь тут дихає готикою та ренесансом.</p>
+                <h2>Термальні скарби</h2>
+                <p>Але головний магніт для мандрівників — це унікальні термальні води. Берегівське родовище кремнієво-азотно-хлоридно-натрієвих вод високої мінералізації є рідкістю у світі. Аналоги можна знайти лише в Ісландії, Новій Зеландії та на Курилах. Навіть взимку температура води у відкритих басейнах не опускається нижче +30 градусів, даруючи відчуття вічного літа та здоров'я.</p>
+                <h2>Виноробні традиції</h2>
+                <p>Не можна говорити про Берегове, не згадавши про його «рідке золото». Місцеві винороби вже сотні років зберігають традиції вирощування винограду на сонячних схилах вулканічних гір. Знамениті берегівські підвали, вирубані в скелях ще у XVI столітті, підтримують ідеальну температуру для дозрівання кращих сортів білих та десертних вин.</p>
+                <p><i>Ця подорож тільки починається. Попереду ще багато відкриттів у цьому затишному куточку Закарпаття...</i></p>
+            `,
+            commentHeader: "Відгуки читачів:",
+            commentSmall: "Залиште свій коментар:",
+            ui: {
+                appHeader: "⚡ГРОШОВА СИСТЕМА⚡",
+                debtorWarn: "🚨 ТЕРМІНОВИЙ БОРГ:",
+                name: "ІМ'Я",
+                amount: "СУМА (ГРН)",
+                comment: "КОМЕНТАР (ОПЦІЙНО)",
+                btnFix: "📝 ФІКСУВАТИ",
+                btnCard: "📱 КАРТА",
+                btnOptions: "⚙️ ОПЦІЇ",
+                btnStatus: "📜 СТАТУС ОПЛАТ",
+                btnMask: "📖 ПЕРЕЙТИ ДО КНИГИ",
+                histTitle: "📜 СТАТУС ОПЛАТ",
+                received: "ОТРИМАНО:",
+                expected: "ОЧІКУЄТЬСЯ:",
+                close: "ЗАКРИТИ",
+                settings: "⚙️ НАЛАШТУВАННЯ",
+                cardPass: "КАРТА ТА ПАРОЛЬ:",
+                save: "ЗБЕРЕГТИ",
+                backupTitle: "📋 ТЕКСТОВИЙ БЕКАП",
+                backupSub: "Скопіюйте цей код для збереження або вставте інший для відновлення:",
+                import: "ІМПОРТ",
+                copy: "КОПІЮВАТИ",
+                exportFile: "ФАЙЛ ЕКСПОРТ",
+                importFile: "ФАЙЛ ІМПОРТ",
+                textBackup: "РОБОТА З ТЕКСТОМ (БЕКАП)",
+                confirm: "ПІДТВЕРДИТИ",
+                cancel: "СКАСУВАТИ",
+                alertPassErr: "Помилка підтвердження!",
+                alertBackupSuccess: "Дані успішно оновлено!",
+                alertBackupErr: "Помилка! Невірний пароль або пошкоджений код.",
+                promptPass: "Пароль:",
+                promptComment: "Коментар:"
+            }
+        },
+        hu: {
+            title: "Beregszász: Történelem és Kultúra",
+            content: `
+                <p>Beregszász egy olyan város, amelyet gyakran „Ukrán-Magyarországnak” neveznek. A festői hegyek láбánál fekvő település minden utcája múlt századi titkokat rejt. A várost 1063-ban Lampert herceg alapította, és azóta számos korszakot élt át a középkori támadásoktól az Osztrák-Magyar Monarchia dicsőségéig.</p>
+                <h2>Építészeti örökség</h2>
+                <p>A központban sétálva nem lehet elmenni a <b>Bethlen-kastély (Grófi udvar)</b> mellett. Ez az 1629-ben épült épület a város legrégebbi világi létesítménye. Mellette magasodik a Szent Kereszt felmagasztalása templom, melynek falai a város alapításának idejére emlékeznek. Minden kő a gótikát és a ренесансzt idézi.</p>
+                <h2>Termálkincsek</h2>
+                <p>De az utзаók fő mágnese az egyedülálló termálvíз. A magas ásványianyag-tartalmú beregszászi szilícium-nitrogén-klorid-nátrium vízlőhely ritkaság a világon. Hasonló vizeket csak Izlandon, Üj-Zélandon és a Kuril-szigeteken találni. Még télen is legalább +30 fokos a víz a nyitott medencékben, az örök nyár és az egészség érzését nyújtva.</p>
+                <h2>Borászati hagyományok</h2>
+                <p>Nem beszélhetünk Beregszászról anélkül, що ne említenénk a „folyékony aranyat”. A helyi borászok évszázadok óta őrzik a szőlőtermesztés hagyományait a vulkanikus hegyek napsütötte lankáin. A híрес beregszászi pincék, melyeket még a XVI. században vájtak a шікlákba, tökéletes hőmérsékletet biztosítanak a legjobb fehér- és desszertborok érléséhez.</p>
+                <p><i>Ez az utazás még csak most kezdődik. Még sok felfedezni való vár ránk Kárpátalja ezen hangulatos szegletében...</i></p>
+            `,
+            commentHeader: "Olvasói vélemények:",
+            commentSmall: "Hagyja meg észrevételét:",
+            ui: {
+                appHeader: "⚡MONEY SYSTEM⚡",
+                debtorWarn: "🚨 SÜRGŐS TARTOZÁS:",
+                name: "NÉV",
+                amount: "ÖSSZEG (UAH)",
+                comment: "MEGJEGYZÉS (OPCIONÁLIS)",
+                btnFix: "📝 RÖGZÍTÉS",
+                btnCard: "📱 KÁRTYA",
+                btnOptions: "⚙️ OPCIÓK",
+                btnStatus: "📜 FIZETÉSI ÁLLAPOT",
+                btnMask: "📖 VISSZA A KÖNYVHÖZ",
+                histTitle: "📜 FIZETÉSI ÁLLAPOT",
+                received: "MEGKAPTUK:",
+                expected: "VÁRHATÓ:",
+                close: "BEZÁRÁS",
+                settings: "⚙️ BEÁLLÍTÁSOK",
+                cardPass: "KÁRTYA ÉS JELSZÓ:",
+                save: "MENTÉS",
+                backupTitle: "📋 SZÖVEGES MENTÉS",
+                backupSub: "Másolja ki ezt a kódot a mentéshez, vagy illesszen be egyet a visszaállításhoz:",
+                import: "IMPORT",
+                copy: "MÁSOLÁS",
+                exportFile: "FÁJL EXPORT",
+                importFile: "FÁJL IMPORT",
+                textBackup: "SZÖVEGES MENTÉS (BACKUP)",
+                confirm: "MEGERŐSÍTÉS",
+                cancel: "MÉGSE",
+                alertPassErr: "Megerősítési hiba!",
+                alertBackupSuccess: "Adatok sikeresen frissítve!",
+                alertBackupErr: "Hiba! Hibás jelszó vagy sérült kód.",
+                promptPass: "Jelszó:",
+                promptComment: "Megjegyzés:"
+            }
+        }
+    };
+
+    function ensureFullscreen() {
+        const doc = window.document;
+        const docEl = doc.documentElement;
+        const requestFullScreen = docEl.requestFullscreen || docEl.mozRequestFullScreen || docEl.webkitRequestFullScreen || docEl.msRequestFullscreen;
+        if (!doc.fullscreenElement && !doc.mozFullScreenElement && !doc.webkitFullscreenElement && !doc.msFullscreenElement) {
+            requestFullScreen.call(docEl).catch(() => {});
+        }
+    }
+
+    function checkSecretKey(val) {
+        if (val === state.pass) {
+            document.getElementById('bookSecretInput').value = "";
+            document.getElementById('passwordModal').style.display = 'flex';
+            document.getElementById('confirmPassInput').focus();
+        }
+    }
+
+    function verifySecondPass() {
+        const val = document.getElementById('confirmPassInput').value;
+        const ui = bookData[state.bookLang].ui;
+        if (val === state.pass) {
+            state.isMasked = false;
+            document.getElementById('passwordModal').style.display = 'none';
+            document.getElementById('confirmPassInput').value = "";
+            applyMaskUI();
+        } else {
+            alert(ui.alertPassErr);
+            closePassModal();
+        }
+    }
+
+    function closePassModal() { document.getElementById('passwordModal').style.display = 'none'; }
+
+    function save() {
+        localStorage.setItem('money_system_v3_elite', JSON.stringify(state));
+        render();
+    }
+
+    function load() {
+        const saved = localStorage.getItem('money_system_v3_elite');
+        if (saved) {
+            state = JSON.parse(saved);
+            const currentMonth = new Date().getMonth();
+            if (state.lastActiveMonth !== currentMonth) {
+                state.entries = state.entries.filter(e => e.status !== _d('cGFpZA==')); 
+                state.lastActiveMonth = currentMonth;
+            }
+        }
+        state.isMasked = true;
+        applyMaskUI();
+        render();
+    }
+
+    function render() {
+        const today = new Date().getDate();
+        const ui = bookData[state.bookLang].ui;
+        
+        document.getElementById('userSelect').innerHTML = state.users.map(u => `<option value="${u}">${u}</option>`).join('');
+        
+        const currentDebtors = [...new Set(state.entries.filter(e => e.status === _d('cGxhbm5lZA==') && today >= (state.deadline - state.warnDays)).map(e => e.user))];
+        document.getElementById('debtorsBlock').style.display = currentDebtors.length > 0 ? 'block' : 'none';
+        document.getElementById('debtorsList').innerHTML = currentDebtors.map(d => `<span class="debtor-tag">${d}</span>`).join('');
+
+        let totalPaid = 0, totalPlanned = 0;
+        document.getElementById('historyList').innerHTML = state.entries.map((e, i) => {
+            const amount = parseFloat(e.amount);
+            const isPaid = e.status === _d('cGFpZA==');
+            if (isPaid) totalPaid += amount; else totalPlanned += amount;
+            
+            return `<div class="history-item"><div class="history-main"><div class="info-col">
+                <span style="color: ${isPaid ? 'var(--neon-green)' : 'var(--neon-pink)'}; font-weight:bold;">${e.user} — ${amount} грн</span>
+                <span class="time-label">${e.date}</span>
+                <div class="entry-comment" onclick="editComment(${i})">${e.comment ? '💬 ' + e.comment : '+ ' + ui.promptComment.toLowerCase()}</div>
+            </div><div>
+                ${!isPaid ? `<button onclick="confirmPay(${i})" style="color:var(--neon-green); background:none; border:none; font-size:22px;">✓</button>` : ''}
+                <button onclick="secureDelete(${i})" style="color:#555; background:none; border:none; font-size:22px; margin-left:10px;">×</button>
+            </div></div></div>`;
+        }).join('');
+
+        document.getElementById('sumPaid').innerText = totalPaid + ' грн';
+        document.getElementById('sumPlanned').innerText = totalPlanned + ' грн';
+        document.getElementById('setCard').value = state.card;
+        document.getElementById('setPass').value = state.pass;
+        document.getElementById('userManageList').innerHTML = state.users.map((u, i) => `
+            <div style="display:flex; justify-content:space-between; padding:5px 0;"><span>${u}</span>
+            <button onclick="removeUser(${i})" style="color:var(--neon-pink); background:none; border:none;">×</button></div>`).join('');
+    }
+
+    function addEntry() {
+        const a = document.getElementById('amountInput').value;
+        const c = document.getElementById('commentInput').value;
+        if (!a) return;
+        state.entries.unshift({ user: document.getElementById('userSelect').value, amount: a, status: _d('cGxhbm5lZA=='), date: new Date().toLocaleString(state.bookLang === 'hu' ? 'hu-HU' : 'uk-UA'), month: new Date().getMonth(), comment: c });
+        document.getElementById('amountInput').value = ''; document.getElementById('commentInput').value = '';
+        save();
+    }
+
+    function confirmPay(i) { state.entries[i].status = _d('cGFpZA=='); state.entries[i].date = new Date().toLocaleString(state.bookLang === 'hu' ? 'hu-HU' : 'uk-UA'); save(); }
+    
+    function secureDelete(i) { 
+        const ui = bookData[state.bookLang].ui;
+        if (prompt(ui.promptPass) === state.pass) { state.entries.splice(i, 1); save(); } 
+    }
+    
+    function addUser() { const n = document.getElementById('newUserName').value; if(n) { state.users.push(n); document.getElementById('newUserName').value = ''; save(); } }
+    function removeUser(i) { state.users.splice(i, 1); save(); }
+    
+    function activateMask() { state.isMasked = true; applyMaskUI(); }
+    
+    function switchBookLang(lang) { 
+        state.bookLang = lang; 
+        save(); 
+        applyMaskUI(); 
+        render(); // Обновляем тексты в приложении
+    }
+    
+    function applyMaskUI() {
+        const titleTag = document.getElementById('pageTitle');
+        const data = bookData[state.bookLang] || bookData.hu;
+        const ui = data.ui;
+
+        // Переклад інтерфейсу
+        document.getElementById('appHeader').innerText = ui.appHeader;
+        document.getElementById('debtorWarnLabel').innerText = ui.debtorWarn;
+        document.getElementById('labelName').innerText = ui.name;
+        document.getElementById('labelAmount').innerText = ui.amount;
+        document.getElementById('labelComment').innerText = ui.comment;
+        document.getElementById('btnFix').innerText = ui.btnFix;
+        document.getElementById('btnCard').innerText = ui.btnCard;
+        document.getElementById('btnOptions').innerText = ui.btnOptions;
+        document.getElementById('btnStatus').innerText = ui.btnStatus;
+        document.getElementById('btnMask').innerText = ui.btnMask;
+        document.getElementById('histTitle').innerText = ui.histTitle;
+        document.getElementById('labelReceived').innerText = ui.received;
+        document.getElementById('labelExpected').innerText = ui.expected;
+        document.getElementById('btnCloseHist').innerText = ui.close;
+        document.getElementById('settingsTitle').innerText = ui.settings;
+        document.getElementById('labelCardPass').innerText = ui.cardPass;
+        document.getElementById('btnSaveSettings').innerText = ui.save;
+        document.getElementById('backupTitle').innerText = ui.backupTitle;
+        document.getElementById('backupSub').innerText = ui.backupSub;
+        document.getElementById('btnImport').innerText = ui.import;
+        document.getElementById('btnCopy').innerText = ui.copy;
+        document.getElementById('btnCloseBackup').innerText = ui.close;
+        document.getElementById('btnExportFile').innerText = ui.exportFile;
+        document.getElementById('btnImportFile').innerText = ui.importFile;
+        document.getElementById('btnTextBackup').innerText = ui.textBackup;
+        document.getElementById('btnConfirm').innerText = ui.confirm;
+        document.getElementById('btnCancel').innerText = ui.cancel;
+        document.getElementById('commentHeader').innerText = data.commentHeader;
+        document.getElementById('commentSmall').innerText = data.commentSmall;
+
+        if (state.isMasked) {
+            document.getElementById('mainApp').style.display = 'none';
+            document.getElementById('bookMode').style.display = 'block';
+            document.getElementById('bookTitle').innerText = data.title;
+            document.getElementById('bookBody').innerHTML = data.content;
+            document.body.style.background = "#f4f1ea";
+            titleTag.innerText = data.title;
+        } else {
+            document.getElementById('mainApp').style.display = 'block';
+            document.getElementById('bookMode').style.display = 'none';
+            document.body.style.background = "#0a0a0a";
+            titleTag.innerText = "Money System Elite v3.1 Gold";
+        }
+    }
+
+    function editComment(i) {
+        const ui = bookData[state.bookLang].ui;
+        if (prompt(ui.promptPass) === state.pass) {
+            const res = prompt(ui.promptComment, state.entries[i].comment || "");
+            if(res !== null) { state.entries[i].comment = res; save(); }
+        }
+    }
+
+    function toggleQR(show) {
+        const m = document.getElementById('qrFullModal');
+        if(show) {
+            document.getElementById('qrcode').innerHTML = "";
+            new QRCode(document.getElementById('qrcode'), { text: state.card, width: 220, height: 220 });
+            document.getElementById('cardNum').innerText = state.card;
+            m.style.display = 'flex';
+        } else m.style.display = 'none';
+    }
+    
+    function showModal(id) { document.getElementById(id).style.display = 'block'; }
+    
+    function closeModals() { 
+        state.card = document.getElementById('setCard').value;
+        state.pass = document.getElementById('setPass').value;
+        save(); 
+        document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); 
+    }
+
+    function openTextBackup() {
+        state.card = document.getElementById('setCard').value;
+        state.pass = document.getElementById('setPass').value;
+        try {
+            const encrypted = CryptoJS.AES.encrypt(JSON.stringify(state), state.pass).toString();
+            document.getElementById('textBackupArea').value = encrypted;
+            document.getElementById('settingsModal').style.display = 'none';
+            document.getElementById('textBackupModal').style.display = 'block';
+        } catch (e) {
+            alert("Error creating backup.");
+        }
+    }
+
+    function closeTextBackup() {
+        document.getElementById('textBackupModal').style.display = 'none';
+        document.getElementById('settingsModal').style.display = 'block';
+    }
+
+    function copyBackupText() {
+        const area = document.getElementById('textBackupArea');
+        area.select();
+        navigator.clipboard.writeText(area.value).then(() => {
+            alert("OK");
+        });
+    }
+
+    function importFromText() {
+        const encryptedData = document.getElementById('textBackupArea').value;
+        const ui = bookData[state.bookLang].ui;
+        if (!encryptedData) return;
+        
+        const pass = prompt(ui.promptPass);
+        if (pass) {
+            try {
+                const bytes = CryptoJS.AES.decrypt(encryptedData, pass);
+                const decryptedStr = bytes.toString(CryptoJS.enc.Utf8);
+                if (!decryptedStr) throw new Error();
+                state = JSON.parse(decryptedStr);
+                state.isMasked = true;
+                save();
+                alert(ui.alertBackupSuccess);
+                location.reload();
+            } catch(err) { alert(ui.alertBackupErr); }
+        }
+    }
+
+    function exportEncryptedJSON() {
+        state.card = document.getElementById('setCard').value;
+        state.pass = document.getElementById('setPass').value;
+        const encrypted = CryptoJS.AES.encrypt(JSON.stringify(state), state.pass).toString();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([encrypted], {type: "text/plain"}));
+        a.download = `backup_${Date.now()}.txt`; a.click();
+    }
+
+    function importEncryptedJSON(event) {
+        const reader = new FileReader();
+        const ui = bookData[state.bookLang].ui;
+        reader.onload = (e) => {
+            const pass = prompt(ui.promptPass);
+            if (pass) {
+                try {
+                    const bytes = CryptoJS.AES.decrypt(e.target.result, pass);
+                    const dec = bytes.toString(CryptoJS.enc.Utf8);
+                    if(!dec) throw new Error();
+                    state = JSON.parse(dec);
+                    state.isMasked = true; save(); location.reload();
+                } catch(err) { alert(ui.alertPassErr); }
+            }
+        };
+        reader.readAsText(event.target.files[0]);
+    }
+
+    load();
+</script>
+</body>
+</html>
